@@ -1,23 +1,16 @@
 import chess
 import importlib
-import torch
+import numpy as np
+import onnxruntime as ort
 import random
 import math
 import time
 import sys
 
 converter = importlib.import_module("Game-Processor")
-architecture = importlib.import_module("Model-Architecture")
 
-device = torch.device("cpu")
-if torch.cuda.is_available():
-    device = torch.device("cuda")
-
-model = architecture.ChessNet().to(device)
-
-model.load_state_dict(torch.load("Heisenberg.pt", map_location=device, weights_only=True))
-
-model.eval()
+# Add "CUDAExecutionProvider" or "DmlExecutionProvider" ahead of CPU if configured.
+session = ort.InferenceSession("Heisenberg.onnx", providers=["CPUExecutionProvider"])
 
 def Get_Raw(board):
     if board.is_game_over():
@@ -27,15 +20,12 @@ def Get_Raw(board):
         else:
             return (-1.5,None,None,None)
 
-    with torch.no_grad():
-        if device.type == "cuda":
-            with torch.amp.autocast(device.type, dtype=torch.bfloat16):
-                raw = model(converter.Convert_Position(board).float().unsqueeze(0).to(device))
-        else:
-            raw = model(converter.Convert_Position(board).float().unsqueeze(0).to(device))
+    board_input = converter.Convert_Position_Numpy(board)[np.newaxis, ...]
+    raw_val, raw_pol = session.run(["value", "policy"], {"board": board_input})
 
-    value = raw[0].float()
-    policy = torch.softmax(raw[1].squeeze(0).float(), dim=0).cpu().tolist()
+    pol_logits = raw_pol[0]
+    pol_exp = np.exp(pol_logits - np.max(pol_logits))
+    policy = (pol_exp / np.sum(pol_exp)).tolist()
 
     legal_policy = {}
     total = 0
@@ -52,7 +42,7 @@ def Get_Raw(board):
     for move in legal_policy.keys():
         probabilities[move] = legal_policy[move]*mod
 
-    eval = value.item()
+    eval = float(raw_val[0, 0])
     top_move = max(probabilities, key=probabilities.get)
     chance_move = random.choices( list(probabilities.keys()) , weights=list(probabilities.values()) )[0]
 

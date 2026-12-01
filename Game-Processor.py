@@ -1,5 +1,6 @@
 import chess
 import chess.pgn
+import numpy as np
 import torch
 import io
 import zstandard as zstd
@@ -31,8 +32,9 @@ if __name__ == "__main__":
     if signal != "START":
         exit()
 
-def Convert_Position(board):
-    tensor = torch.zeros((17,8,8), dtype=torch.uint8)
+def Convert_Position_Numpy(board, dtype=np.float32):
+    """Convert a python-chess Board into a (17, 8, 8) NumPy array."""
+    tensor = np.zeros((17,8,8), dtype=dtype)
 
     if board.turn == chess.WHITE:
 
@@ -148,6 +150,11 @@ def Convert_Position(board):
             tensor[16,7-chess.square_rank(board.ep_square),chess.square_file(board.ep_square)]=1
 
     return tensor
+
+
+def Convert_Position(board):
+    """Convert a python-chess Board into a (17, 8, 8) uint8 PyTorch tensor."""
+    return torch.from_numpy(Convert_Position_Numpy(board, dtype=np.uint8))
 
 # board = chess.Board("rnbqk2r/ppp2ppp/4pn2/8/2Pp4/3BPP2/PP1PN1PK/RNBQ1R2 b kq c3 0 7")
 

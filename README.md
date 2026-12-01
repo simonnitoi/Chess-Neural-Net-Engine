@@ -1,5 +1,5 @@
 # Chess Neural Net Engine
-A simple PyTorch-based chess evaluator.
+A simple PyTorch-based chess evaluator, running inference via ONNX Runtime.
 
 ## How it Works
 ### Part 1: Tensorizing Data (`Game-Processor.py`)
@@ -30,21 +30,24 @@ A simple PyTorch-based chess evaluator.
     - CosineAnnealingLR is applied to the learn rate of AdamW throughout the model's training.
     - Every position is graded according to the outcome of the game it is from and the move that was played next, for value and policy respectively.
 6. The model is saved to a .pt file.
+7. The trained `.pt` weights are exported to an `.onnx` file via `Export-ONNX.py` (with a dynamic batch axis) and verified against PyTorch.
 ### Part 3: Monte Carlo Tree Search (`Search-Algorithm.py`)
-1. It is applied into PUCT MCTS in `Search-Algorithm.py`, following the search formula `-tn + 2*g*math.sqrt(nP+1) / (n+1)`, where t = total evaluation score, n = number of visits, nP = number of parent node visits, and g is the model's assigned probability for the node (0 to 1).
+1. `Search-Algorithm.py` loads the exported `.onnx` model with `onnxruntime` and evaluates positions converted to NumPy arrays via `Convert_Position_Numpy` in `Game-Processor.py`.
+2. It is applied into PUCT MCTS in `Search-Algorithm.py`, following the search formula `-tn + 2*g*math.sqrt(nP+1) / (n+1)`, where t = total evaluation score, n = number of visits, nP = number of parent node visits, and g is the model's assigned probability for the node (0 to 1).
 ### Part 4 Application (`Quick-Test.py` & `Run-Engine.bat`):
 1. Run `Quick-Test.py` if you want to test it quickly.
 2. Point a GUI such as Cute Chess to `Run-Engine.bat` to play it nicely.
 
 ## Steps to Replicate & Play the Model (beware of hardware constraints)
 1. Clone the repository.
-2. Install the `chess` library, `zstandard`, and PyTorch. (pip install chess zstandard torch)
+2. Install the `chess` library, `zstandard`, `numpy`, `onnx`, `onnxruntime`, and PyTorch. (pip install chess zstandard numpy onnx onnxruntime torch)
 3. Download a .pgn or .pgn.zst game archive.
 4. Specify the archive file name, and your desired settings in `Game-Processor.py`, via the variables featured at the top.
 5. Run `Game-Processor.py` (beware of RAM constraints).
 6. Specify the tensor file names, and your desired settings in `Supervised-Training.py`, via the variables featured at the top.
 7. Run `Supervised-Training.py`.
 8. You have now trained an evaluator!
-9. Specify the name in `Search-Algorithm.py`.
-10. Run `Quick-Test.py` to test it.
-11. To run via a GUI such as Cute Chess, specify the file pathing in `Run-Engine.bat` and point the GUI to this file.
+9. Run `Export-ONNX.py` to export your `.pt` weights to `.onnx`.
+10. Specify the `.onnx` file name in `Search-Algorithm.py`.
+11. Run `Quick-Test.py` to test it.
+12. To run via a GUI such as Cute Chess, specify the file pathing in `Run-Engine.bat` and point the GUI to this file.
